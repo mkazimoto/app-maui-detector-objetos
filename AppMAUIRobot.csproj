@@ -65,6 +65,7 @@
 		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
 		<MauiAsset Remove="Resources\Raw\detr-resnet-50-quantized.onnx" />
 		<MauiAsset Remove="Resources\Raw\yolov8n.onnx" />
+		<MauiAsset Remove="Resources\Raw\yolov8n-axera.onnx" />
 	</ItemGroup>
 
 	<ItemGroup>

@@ -33,7 +33,7 @@ internal sealed class DetectionOverlayDrawable : IDrawable
 		canvas.Font = font;
 		canvas.FontSize = fontSize;
 
-		foreach (var detection in current.Detections)
+		foreach (var detection in current.Faces)
 		{
 			var left = offsetX + (mirrorHorizontally
 				? current.Width - detection.Right
@@ -44,8 +44,10 @@ internal sealed class DetectionOverlayDrawable : IDrawable
 			if (width <= 0 || height <= 0)
 				continue;
 
+			canvas.StrokeColor = Colors.Lime;
+			canvas.StrokeSize = 3;
 			canvas.DrawRectangle(left, top, width, height);
-			var label = $"{detection.Label} {detection.Confidence:P0}";
+			var label = $"{detection.Label} {detection.Confidence:P0} · {detection.Direction}";
 			var textSize = canvas.GetStringSize(label, font, fontSize);
 			var labelWidth = Math.Min(dirtyRect.Width, textSize.Width + 10);
 			var labelHeight = Math.Max(22, textSize.Height + 4);
@@ -54,6 +56,34 @@ internal sealed class DetectionOverlayDrawable : IDrawable
 			canvas.FillRectangle(left, labelTop, labelWidth, labelHeight);
 			canvas.FontColor = Colors.Black;
 			canvas.DrawString(label, left + 5, labelTop + 2, HorizontalAlignment.Left);
+
+			var centerX = left + width / 2;
+			var centerY = top + height / 2;
+			var directionX = mirrorHorizontally ? -detection.DirectionX : detection.DirectionX;
+			if (directionX == 0 && detection.DirectionY == 0)
+			{
+				canvas.StrokeColor = Colors.DeepSkyBlue;
+				canvas.StrokeSize = 3;
+				canvas.DrawCircle(centerX, centerY, 8);
+				canvas.FillColor = Colors.DeepSkyBlue;
+				canvas.FillCircle(centerX, centerY, 3);
+				continue;
+			}
+			var arrowLength = Math.Max(35f, Math.Min(width, height) * 0.55f);
+			var endX = centerX + directionX * arrowLength;
+			var endY = centerY + detection.DirectionY * arrowLength;
+			canvas.StrokeColor = Colors.DeepSkyBlue;
+			canvas.StrokeSize = 5;
+			canvas.DrawLine(centerX, centerY, endX, endY);
+			var angle = MathF.Atan2(endY - centerY, endX - centerX);
+			const float headLength = 14;
+			const float headAngle = 0.55f;
+			canvas.DrawLine(endX, endY,
+				endX - headLength * MathF.Cos(angle - headAngle),
+				endY - headLength * MathF.Sin(angle - headAngle));
+			canvas.DrawLine(endX, endY,
+				endX - headLength * MathF.Cos(angle + headAngle),
+				endY - headLength * MathF.Sin(angle + headAngle));
 		}
 	}
 }

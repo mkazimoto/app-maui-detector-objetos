@@ -2,11 +2,11 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="AppMAUIRobot.MainPage"
-             Title="Detector de objetos">
+             Title="Detector facial">
     <Grid Padding="20" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="12">
         <VerticalStackLayout Spacing="4">
-            <Label Text="Detector de objetos" FontSize="26" FontAttributes="Bold" />
-            <Label Text="Câmera frontal · detecção local em tempo real" FontSize="14" />
+            <Label Text="Detector facial" FontSize="26" FontAttributes="Bold" />
+            <Label Text="Rosto e direção · processamento local em tempo real" FontSize="14" />
         </VerticalStackLayout>
         <Border Grid.Row="1" StrokeShape="RoundRectangle 16" BackgroundColor="#171923">
             <Grid x:Name="CameraContainer" MinimumHeightRequest="200">

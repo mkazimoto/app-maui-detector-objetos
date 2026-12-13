@@ -143,7 +143,7 @@ public partial class MainPage : ContentPage
 						drawable.SetFrame(frame);
 						detectionOverlay?.Invalidate();
 						StatusLabel.Text =
-							$"{frame.Detections.Count} objetos · {frameTimer.ElapsedMilliseconds} ms/quadro · ao vivo";
+							$"{frame.Faces.Count} rosto(s) · {frameTimer.ElapsedMilliseconds} ms/quadro · ao vivo";
 					});
 				}
 
