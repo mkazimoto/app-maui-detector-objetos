@@ -48,6 +48,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<Compile Remove="tests\**\*.cs" />
 		<!-- App Icon -->
 		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#512BD4" />
 

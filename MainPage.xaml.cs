@@ -11,6 +11,12 @@ public partial class MainPage : ContentPage
 	private GraphicsView? detectionOverlay;
 	private DetectionOverlayDrawable? overlayDrawable;
 	private CancellationTokenSource? detectionCancellation;
+	private readonly FaceRecognition faceRecognition = new();
+	private readonly SemaphoreSlim recognitionActionLock = new(1, 1);
+	private string? pendingEnrollmentName;
+	private string? recognitionFailure;
+	private volatile bool recognitionLoading;
+	private volatile bool recognitionReady;
 	private bool active;
 	private int frameIntervalMilliseconds;
 
@@ -104,6 +110,29 @@ public partial class MainPage : ContentPage
 			await WaitForLoadedAsync(activeCamera, token);
 			SetDetectionStatus("Conectando a câmera...");
 			await activeCamera.StartCameraPreview(token);
+			recognitionLoading = true;
+			try
+			{
+				await faceRecognition.EnsureReadyAsync(SetDetectionStatus, token);
+				recognitionReady = true;
+				SetRecognitionStatus(
+					$"Reconhecimento ativo · {faceRecognition.RegisteredPeopleCount} pessoa(s) cadastrada(s)");
+			}
+			catch (OperationCanceledException) when (token.IsCancellationRequested)
+			{
+				throw;
+			}
+			catch (Exception ex)
+			{
+				recognitionReady = false;
+				recognitionFailure = $"Reconhecimento indisponível: {ex.Message}";
+				SetRecognitionStatus(recognitionFailure);
+			}
+			finally
+			{
+				recognitionLoading = false;
+			}
+
 			while (active && !token.IsCancellationRequested)
 			{
 				var frameTimer = Stopwatch.StartNew();
@@ -128,8 +157,65 @@ public partial class MainPage : ContentPage
 				{
 					using var bytes = new MemoryStream();
 					await capture.CopyToAsync(bytes, token);
-					SetDetectionStatus("Analisando quadro com YOLO...");
-					var frame = await Task.Run(() => ObjectDetector.Detect(bytes.ToArray()), token);
+					SetDetectionStatus("Detectando rostos...");
+					var image = bytes.ToArray();
+					var frame = await Task.Run(() => ObjectDetector.Detect(image), token);
+					await recognitionActionLock.WaitAsync(token);
+					try
+					{
+						var enrollmentName = Interlocked.Exchange(ref pendingEnrollmentName, null);
+						if (enrollmentName is not null && recognitionReady)
+						{
+							if (frame.Faces.Count == 1)
+							{
+								try
+								{
+									SetRecognitionStatus($"Cadastrando {enrollmentName}...");
+									await Task.Run(
+										() => faceRecognition.Register(enrollmentName, image, frame.Faces[0]), token);
+									SetRecognitionStatus(
+										$"{enrollmentName} cadastrado · {faceRecognition.RegisteredPeopleCount} pessoa(s)");
+								}
+								catch (OperationCanceledException) when (token.IsCancellationRequested)
+								{
+									throw;
+								}
+								catch (Exception ex)
+								{
+									SetRecognitionStatus($"Falha ao cadastrar {enrollmentName}: {ex.Message}");
+								}
+							}
+							else
+							{
+								Interlocked.CompareExchange(ref pendingEnrollmentName, enrollmentName, null);
+								SetRecognitionStatus(frame.Faces.Count == 0
+									? "Para cadastrar, mantenha um rosto visível."
+									: "Para cadastrar, deixe apenas uma pessoa no enquadramento.");
+							}
+						}
+					}
+					finally
+					{
+						recognitionActionLock.Release();
+					}
+
+					if (recognitionReady)
+					{
+						try
+						{
+							frame = await Task.Run(() => faceRecognition.Recognize(image, frame), token);
+						}
+						catch (OperationCanceledException) when (token.IsCancellationRequested)
+						{
+							throw;
+						}
+						catch (Exception ex)
+						{
+							recognitionReady = false;
+							recognitionFailure = $"Falha no reconhecimento: {ex.Message}";
+							SetRecognitionStatus(recognitionFailure);
+						}
+					}
 
 					if (!active || token.IsCancellationRequested)
 						break;
@@ -142,8 +228,7 @@ public partial class MainPage : ContentPage
 						frameTimer.Stop();
 						drawable.SetFrame(frame);
 						detectionOverlay?.Invalidate();
-						StatusLabel.Text =
-							$"{frame.Faces.Count} rosto(s) · {frameTimer.ElapsedMilliseconds} ms/quadro · ao vivo";
+						StatusLabel.Text = $"{frame.Faces.Count} rosto(s) · {frameTimer.ElapsedMilliseconds} ms/quadro · ao vivo";
 					});
 				}
 
@@ -178,6 +263,78 @@ public partial class MainPage : ContentPage
 			if (active)
 				StatusLabel.Text = message;
 		});
+	}
+
+	private void SetRecognitionStatus(string message)
+	{
+		MainThread.BeginInvokeOnMainThread(() =>
+		{
+			if (active)
+				RecognitionStatusLabel.Text = message;
+		});
+	}
+
+	private void OnRegisterFaceClicked(object? sender, EventArgs e)
+	{
+		if (recognitionLoading)
+		{
+			SetRecognitionStatus("O modelo ainda está carregando; tente novamente em instantes.");
+			return;
+		}
+		if (!recognitionReady)
+		{
+			SetRecognitionStatus(recognitionFailure ??
+				"Reconhecimento ainda não está pronto. Aguarde a inicialização da câmera.");
+			return;
+		}
+
+		var name = PersonNameEntry.Text?.Trim();
+		if (string.IsNullOrWhiteSpace(name))
+		{
+			SetRecognitionStatus("Informe o nome antes de cadastrar.");
+			return;
+		}
+		if (name.Length > 50)
+		{
+			SetRecognitionStatus("O nome deve ter até 50 caracteres.");
+			return;
+		}
+		if (Interlocked.CompareExchange(ref pendingEnrollmentName, name, null) is not null)
+		{
+			SetRecognitionStatus("Já existe um cadastro aguardando um rosto.");
+			return;
+		}
+
+		SetRecognitionStatus($"Aguardando um único rosto para cadastrar {name}...");
+		PersonNameEntry.Unfocus();
+	}
+
+	private async void OnClearPeopleClicked(object? sender, EventArgs e)
+	{
+		if (!await DisplayAlertAsync(
+			"Apagar cadastros",
+			"Remover todos os rostos cadastrados neste dispositivo?",
+			"Apagar",
+			"Cancelar"))
+			return;
+		try
+		{
+			await recognitionActionLock.WaitAsync();
+			try
+			{
+				Interlocked.Exchange(ref pendingEnrollmentName, null);
+				await Task.Run(faceRecognition.Clear);
+				SetRecognitionStatus("Cadastros removidos deste dispositivo.");
+			}
+			finally
+			{
+				recognitionActionLock.Release();
+			}
+		}
+		catch (Exception ex)
+		{
+			SetRecognitionStatus($"Não foi possível apagar os cadastros: {ex.Message}");
+		}
 	}
 
 	private void OnFrameIntervalChanged(object? sender, ValueChangedEventArgs e)

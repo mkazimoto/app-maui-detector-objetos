@@ -24,3 +24,11 @@ Esse procedimento é destinado a desenvolvimento e testes. Para distribuição e
 ## Modelo facial
 
 O modelo é [SCRFD face detection ONNX](https://huggingface.co/RuteNL/SCRFD-face-detection-ONNX), arquivo `2.5g_bnkps.onnx`. Ele retorna caixas e cinco pontos faciais, usados para calcular a direção relativa do rosto. O cartão do modelo informa licença Apache 2.0 e desempenho de referência de aproximadamente 4,3 ms no modelo 2.5G. O limiar de confiança local é 55%, com supressão de caixas duplicadas.
+
+## Reconhecimento de pessoas
+
+O app complementa a detecção com [ArcFace glintr100 ONNX](https://huggingface.co/HammadNaseer/arcface-glintr100-onnx). Na primeira execução, baixa o modelo (aprox. 261 MB), valida o SHA-256 e o mantém no armazenamento privado do app; é necessária conexão à internet apenas para esse download inicial. O cartão do modelo declara uso não comercial para pesquisa.
+
+Para cadastrar alguém, informe o nome e toque em **Cadastrar rosto** enquanto apenas essa pessoa estiver visível. O app salva localmente um embedding facial por nome; cadastrar novamente o mesmo nome substitui o embedding anterior. O reconhecimento compara embeddings por similaridade de cosseno e mostra **Desconhecido** abaixo do limiar inicial de 0,45. Esse limiar é uma configuração inicial de protótipo, não uma garantia de identificação. **Apagar cadastros** remove os embeddings deste dispositivo. Imagens não são enviadas para o serviço do modelo.
+
+Para verificar as dimensões aceitas, execute `dotnet run --project tests\FaceRecognitionCheck\FaceRecognitionCheck.csproj`. Para testar também a inferência e o cadastro com uma imagem sintética, acrescente `-- caminho\para\arcface-glintr100.onnx`; esse teste requer uma cópia local do modelo.

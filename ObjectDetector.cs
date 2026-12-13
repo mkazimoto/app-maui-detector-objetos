@@ -13,7 +13,9 @@ internal sealed record FaceDetection(
 	float Bottom,
 	float DirectionX,
 	float DirectionY,
-	string Direction);
+	string Direction,
+	IReadOnlyList<SKPoint> Keypoints,
+	string? Identity = null);
 
 internal sealed record DetectionFrame(int Width, int Height, IReadOnlyList<FaceDetection> Faces);
 
@@ -181,7 +183,8 @@ internal static class ObjectDetector
 			face.Bottom,
 			directionX,
 			directionY,
-			direction);
+			direction,
+			face.Keypoints);
 	}
 
 	private static Tensor<float> FindOutput(IDisposableReadOnlyCollection<DisposableNamedOnnxValue> results, int count, int width)

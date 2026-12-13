@@ -2,11 +2,11 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="AppMAUIRobot.MainPage"
-             Title="Detector facial">
-    <Grid Padding="20" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="12">
+             Title="Reconhecimento facial">
+    <Grid Padding="20" RowDefinitions="Auto,*,Auto,Auto,Auto" RowSpacing="12">
         <VerticalStackLayout Spacing="4">
-            <Label Text="Detector facial" FontSize="26" FontAttributes="Bold" />
-            <Label Text="Rosto e direção · processamento local em tempo real" FontSize="14" />
+            <Label Text="Reconhecimento facial" FontSize="26" FontAttributes="Bold" />
+            <Label Text="Cadastre pessoas e reconheça-as localmente em tempo real" FontSize="14" />
         </VerticalStackLayout>
         <Border Grid.Row="1" StrokeShape="RoundRectangle 16" BackgroundColor="#171923">
             <Grid x:Name="CameraContainer" MinimumHeightRequest="200">
@@ -14,8 +14,18 @@
                        HorizontalOptions="Center" VerticalOptions="Center" />
             </Grid>
         </Border>
-        <Label x:Name="StatusLabel" Grid.Row="2" Text="Preparando a câmera..." />
-        <VerticalStackLayout Grid.Row="3" Spacing="2">
+        <VerticalStackLayout Grid.Row="2" Spacing="4">
+            <Label x:Name="StatusLabel" Text="Preparando a câmera..." />
+            <Label x:Name="RecognitionStatusLabel" Text="Preparando reconhecimento facial..." />
+        </VerticalStackLayout>
+        <VerticalStackLayout Grid.Row="3" Spacing="8">
+            <Entry x:Name="PersonNameEntry" Placeholder="Nome da pessoa" />
+            <HorizontalStackLayout Spacing="8">
+                <Button Text="Cadastrar rosto" Clicked="OnRegisterFaceClicked" />
+                <Button Text="Apagar cadastros" Clicked="OnClearPeopleClicked" />
+            </HorizontalStackLayout>
+        </VerticalStackLayout>
+        <VerticalStackLayout Grid.Row="4" Spacing="2">
             <Label x:Name="FrameIntervalLabel" Text="Pausa entre quadros: 0 ms" FontSize="14" />
             <Slider x:Name="FrameIntervalSlider" Minimum="0" Maximum="2000" Value="0" />
         </VerticalStackLayout>

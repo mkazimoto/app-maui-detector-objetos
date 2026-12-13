@@ -47,7 +47,7 @@ internal sealed class DetectionOverlayDrawable : IDrawable
 			canvas.StrokeColor = Colors.Lime;
 			canvas.StrokeSize = 3;
 			canvas.DrawRectangle(left, top, width, height);
-			var label = $"{detection.Label} {detection.Confidence:P0} · {detection.Direction}";
+			var label = $"{detection.Identity ?? detection.Label} {detection.Confidence:P0} · {detection.Direction}";
 			var textSize = canvas.GetStringSize(label, font, fontSize);
 			var labelWidth = Math.Min(dirtyRect.Width, textSize.Width + 10);
 			var labelHeight = Math.Max(22, textSize.Height + 4);
